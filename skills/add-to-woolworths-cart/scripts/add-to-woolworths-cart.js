@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { loadConfig, ensureOutputDir } from "../../../src/config.js";
 import { launchBrowser, ensureLoggedIn } from "../../../src/browser.js";
 import { estimateQuantity } from "../../../src/quantity.js";
+import { reportCap } from "./cap-cart-quantities.js";
 import {
   addToCart,
   setQuantity,
@@ -11,6 +12,7 @@ import {
   WOOLWORTHS_LOGIN_URL,
   isWoolworthsLoggedIn,
   selectDeliveryWindowIfStuck,
+  capTrolleyQuantities,
 } from "../../../src/woolworths.js";
 
 /**
@@ -51,37 +53,49 @@ export async function run(cfg = loadConfig()) {
 
     console.log("\nAdding to Woolworths cart...");
     const results = [];
-    for (let i = 0; i < plan.length; i++) {
-      const p = plan[i];
-      process.stdout.write(`\n[${i + 1}/${plan.length}] ${p.name} (${p.mode}) `);
-      const res = await addToCart(page, {
-        base: cfg.wwUrl,
-        term: p.term,
-        ingredientName: p.name,
-        exactName: p.exactName,
-        strict: p.strict,
-      });
+    let capReview = null;
+    try {
+      for (let i = 0; i < plan.length; i++) {
+        const p = plan[i];
+        process.stdout.write(`\n[${i + 1}/${plan.length}] ${p.name} (${p.mode}) `);
+        const res = await addToCart(page, {
+          base: cfg.wwUrl,
+          term: p.term,
+          ingredientName: p.name,
+          exactName: p.exactName,
+          strict: p.strict,
+        });
 
-      if (res.status !== "ADDED") {
-        console.log(`→ ${res.status}`);
-        results.push({ ...p, ...res });
-        continue;
-      }
+        if (res.status !== "ADDED") {
+          console.log(`→ ${res.status}`);
+          results.push({ ...p, ...res });
+          continue;
+        }
 
-      const est = estimateQuantity(p.ingredient, p.name, res.product, cfg.maxQty);
-      let qtyReached = 1;
-      if (est.qty > 1) {
-        qtyReached = await setQuantity(page, res.product, est.qty, cfg.maxQty);
+        const est = estimateQuantity(p.ingredient, p.name, res.product, cfg.maxQty);
+        let qtyReached = 1;
+        if (est.qty > 1) {
+          qtyReached = await setQuantity(page, res.product, est.qty, cfg.maxQty);
+        }
+        console.log(
+          `→ ADDED: ${res.product} ×${est.qty} (${res.confidence}; qty: ${est.reason})`
+        );
+        results.push({ ...p, ...res, desiredQty: est.qty, qtyReached, qtyReason: est.reason });
+        await page.waitForTimeout(500);
       }
-      console.log(
-        `→ ADDED: ${res.product} ×${est.qty} (${res.confidence}; qty: ${est.reason})`
-      );
-      results.push({ ...p, ...res, desiredQty: est.qty, qtyReached, qtyReason: est.reason });
-      await page.waitForTimeout(500);
+    } finally {
+      // Guardrail: review the whole cart, not only this run's items, and lower
+      // any quantity above CART_MAX_QTY. Runs even if adding stopped partway.
+      capReview = await capTrolleyQuantities(page, cfg.cartMaxQty).catch((err) => ({
+        error: err.message,
+        maxPerItem: cfg.cartMaxQty,
+        capped: [],
+        failed: [],
+      }));
     }
 
     const trolley = await readTrolley(page).catch(() => null);
-    fs.writeFileSync(cfg.resultsFile, JSON.stringify({ results, trolley }, null, 2));
+    fs.writeFileSync(cfg.resultsFile, JSON.stringify({ results, capReview, trolley }, null, 2));
 
     const added = results.filter((r) => r.status === "ADDED");
     const lowConf = added.filter((r) => r.confidence !== "good");
@@ -114,9 +128,10 @@ export async function run(cfg = loadConfig()) {
         console.log(`  • ${r.name} → ${why}`);
       }
     }
+    reportCap(capReview);
     console.log(`\nFull details written to ${cfg.resultsFile}`);
 
-    return { results, trolley };
+    return { results, capReview, trolley };
   } finally {
     await context.close();
   }

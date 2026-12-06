@@ -10,7 +10,7 @@ The orchestrator. Runs all source + processing skills in order, passing data bet
 1. **`get-clove-items`** → `output/clove-items.json`
 2. **`get-anylist-items`** → `output/anylist-items.json`
 3. **`map-preferred-items`** (merges both sources) → `output/shopping-plan.json`
-4. **`add-to-woolworths-cart`** → `output/results.json`
+4. **`add-to-woolworths-cart`** → `output/results.json`, ending with the cart quantity guardrail (every cart line lowered to at most `CART_MAX_QTY`, default 4)
 
 Both Clove and AnyList are read and matched against your preferred products before anything touches the cart. AnyList is read via its API (credentials in `.env`), not a browser. The AnyList step is best-effort: if it fails (e.g. missing credentials), the pipeline logs a warning and continues with the Clove items. If **both** sources are empty, the pipeline stops before mapping.
 

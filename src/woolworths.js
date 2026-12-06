@@ -628,6 +628,95 @@ export async function readOrderProducts(page, { base, orderId, timeoutMs = 25000
   }
 }
 
+/**
+ * Change one trolley line's quantity through the same endpoint the site's own
+ * quantity box uses. Returns true when Woolworths accepts the change.
+ */
+export async function updateTrolleyQuantity(page, stockcode, quantity) {
+  return page.evaluate(
+    async ({ stockcode, quantity }) => {
+      try {
+        const r = await fetch("/api/v3/ui/trolley/update", {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            items: [
+              {
+                action: "Update",
+                quantity,
+                stockcode: String(stockcode),
+                source: "SearchServiceSearchProducts",
+                diagnostics: "0",
+                searchTerm: "",
+                evaluateRewardPoints: false,
+                offerId: null,
+              },
+            ],
+          }),
+        });
+        return r.ok;
+      } catch {
+        return false;
+      }
+    },
+    { stockcode, quantity }
+  );
+}
+
+// Every trolley line from every list in the Trolley API response (available,
+// unavailable, restricted, ...), so nothing escapes the quantity review.
+async function readAllTrolleyLines(page) {
+  return page.evaluate(async () => {
+    const r = await fetch("/apis/ui/Trolley", {
+      headers: { Accept: "application/json" },
+      credentials: "include",
+    });
+    if (!r.ok) throw new Error(`Trolley API returned ${r.status}`);
+    const j = await r.json();
+    const lines = new Map();
+    for (const v of Object.values(j)) {
+      if (!Array.isArray(v)) continue;
+      for (const x of v) {
+        if (!x || x.Stockcode == null || typeof x.Quantity !== "number") continue;
+        lines.set(String(x.Stockcode), {
+          stockcode: x.Stockcode,
+          name: x.DisplayName || x.Name,
+          qty: x.Quantity,
+          unit: x.Unit || null,
+        });
+      }
+    }
+    return [...lines.values()];
+  });
+}
+
+/**
+ * Guardrail: review every line in the trolley, whatever added it, and lower
+ * any quantity above `maxPerItem` to `maxPerItem`. Re-reads the trolley
+ * afterwards to confirm each change. Returns { checked, capped, failed }.
+ */
+export async function capTrolleyQuantities(page, maxPerItem) {
+  const lines = await readAllTrolleyLines(page);
+  const over = lines.filter((l) => l.qty > maxPerItem);
+  for (const l of over) {
+    l.ok = await updateTrolleyQuantity(page, l.stockcode, maxPerItem);
+    await page.waitForTimeout(400);
+  }
+
+  const after = over.length ? await readAllTrolleyLines(page) : lines;
+  const nowQty = new Map(after.map((l) => [String(l.stockcode), l.qty]));
+  const capped = [];
+  const failed = [];
+  for (const l of over) {
+    const now = nowQty.get(String(l.stockcode));
+    const entry = { stockcode: l.stockcode, name: l.name, from: l.qty, to: now ?? null };
+    if (l.ok && now != null && now <= maxPerItem) capped.push(entry);
+    else failed.push(entry);
+  }
+  return { checked: lines.length, maxPerItem, capped, failed };
+}
+
 export async function readTrolley(page) {
   return page.evaluate(async () => {
     const r = await fetch("/apis/ui/Trolley", {

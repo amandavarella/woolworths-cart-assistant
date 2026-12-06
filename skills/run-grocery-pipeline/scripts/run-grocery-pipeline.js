@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { loadConfig } from "../../../src/config.js";
 import { run as getCloveItems } from "../../get-clove-items/scripts/get-clove-items.js";
 import { run as getAnylistItems } from "../../get-anylist-items/scripts/get-anylist-items.js";
+import { loadMustBuy } from "../../../src/must-buy.js";
 import { run as mapPreferredItems } from "../../map-preferred-items/scripts/map-preferred-items.js";
 import { run as addToWoolworthsCart } from "../../add-to-woolworths-cart/scripts/add-to-woolworths-cart.js";
 
@@ -28,8 +29,9 @@ export async function run(cfg = loadConfig()) {
     console.log(`\n⚠ AnyList step skipped: ${err.message}`);
   }
 
-  if (!clove.count && !anylist.count) {
-    console.log("\nNothing unchecked on Clove or AnyList. Pipeline complete (nothing to buy).");
+  // Must-buy items go into every plan, so they alone are enough to continue.
+  if (!clove.count && !anylist.count && !loadMustBuy(cfg.mustBuyFile).length) {
+    console.log("\nNothing unchecked on Clove or AnyList and no must-buy items. Pipeline complete (nothing to buy).");
     return { clove, anylist, plan: null, cart: null };
   }
 

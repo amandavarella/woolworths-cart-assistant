@@ -1,0 +1,13 @@
+# Must-buy Woolworths products: added to every shopping plan, whether or not
+# they are on your AnyList or Clove list.
+# Lines starting with '#' and blank lines are ignored.
+#
+# Copy this file to must-buy-items.txt and replace the examples with your
+# products. must-buy-items.txt is git-ignored.
+#
+# One product per line, written exactly as it appears in preferred-items.txt.
+# Add "| <quantity>" for more than one (defaults to 1). A product already in
+# the plan from AnyList or Clove is not added a second time.
+
+a2 Milk Full Cream Milk 3L
+Cobram Estate Classic Extra Virgin Olive Oil | 2

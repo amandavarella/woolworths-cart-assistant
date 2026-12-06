@@ -24,6 +24,9 @@ clove-list.txt
 # Preferred Woolworths products (personal list — not committed)
 preferred-items.txt
 
+# Must-buy products added to every plan (personal list, not committed)
+must-buy-items.txt
+
 # OS / IDE
 .DS_Store
 .vscode/

@@ -37,7 +37,7 @@ Run the default in this order:
 
 2. `get-anylist-items`
 3. `map-preferred-items`. Read the plan before adding: the matcher can pick a wrong product on a shared word (for example "Rubbish Bags" matched "Woolworths Red Onions Bag 1kg"). Fix clear mistakes in `output/shopping-plan.json` and tell the user what was changed.
-4. `add-to-woolworths-cart`
+4. `add-to-woolworths-cart`. It ends with the cart quantity guardrail: every line in the cart, whatever added it, is lowered to at most `CART_MAX_QTY` (default 4). Tell the user which lines it lowered, and flag any line it could not lower.
 
 The default run does not check for Clove items or a leftover `output/clove-items.json`. A Clove file only appears when the user asks for a Clove run.
 

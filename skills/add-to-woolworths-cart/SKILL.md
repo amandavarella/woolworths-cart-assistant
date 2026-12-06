@@ -18,7 +18,8 @@ Read the shopping plan and fill your Woolworths cart. For each item it searches 
    - **`strict` preferred items** (marked `| strict` in `preferred-items.txt`) are the exception: only the exact preferred product name is acceptable. If it's not among the search results, the item is reported as `UNAVAILABLE` and nothing is added — no substitute is ever added for these.
    - **Preparation state and protein are never substituted.** A substitute may differ in brand or size, but a result in a state the ingredient rules out (cooked when raw was asked for, or beef when chicken was asked for) is dropped before scoring. If that leaves no results, the item is reported as `UNAVAILABLE` rather than filled with the wrong preparation. Attributes such as `deveined` or `tail off` instead rank matching results higher without excluding the rest. The state comes from the ingredient's own wording, falling back to the preferred product's name where the ingredient is silent.
    - Adds it to the cart, then estimates quantity (e.g. `6 roma tomatoes` → 6 when sold per piece; `1 tbsp sumac` → 1 jar) and bumps the quantity, capped by `MAX_QTY`.
-4. Reads the trolley total and writes a results report.
+4. **Cart quantity guardrail.** Reviews every line in the Woolworths cart, including items that were already there or were added from the Clove app, and lowers any quantity above `CART_MAX_QTY` (default 4) to that limit. It re-reads the cart to confirm each change and lists every line it lowered, or could not lower. This runs even if adding stopped partway. It exists because a recipe typo ("60 pkts spinach" instead of "1 pkt 60g") once filled the cart with 36 packs, the Woolworths per-item limit.
+5. Reads the trolley total and writes a results report.
 
 Nothing is checked out — it only fills the cart for you to review and order.
 
@@ -28,18 +29,24 @@ Nothing is checked out — it only fills the cart for you to review and order.
 node skills/add-to-woolworths-cart/scripts/add-to-woolworths-cart.js
 ```
 
+To run only the guardrail on the current cart:
+
+```bash
+node skills/add-to-woolworths-cart/scripts/cap-cart-quantities.js
+```
+
 ## Input
 
 - `output/shopping-plan.json` — must exist first (run `map-preferred-items`).
 
 ## Output
 
-- **Results report**: `output/results.json` — per-item status (`ADDED` / `NO_RESULTS` / `ADD_FAILED` / `UNAVAILABLE`), chosen product, confidence, desired vs reached quantity, plus a trolley summary.
+- **Results report**: `output/results.json` — per-item status (`ADDED` / `NO_RESULTS` / `ADD_FAILED` / `UNAVAILABLE`), chosen product, confidence, desired vs reached quantity, the guardrail outcome (`capReview`: lines checked, lowered, and failed), plus a trolley summary.
 - **Chat/console**: a summary with counts and any low-confidence matches to review.
 
 ## Configuration
 
-Reads from `.env`: `WOOLWORTHS_URL`, `PROFILE_DIR`, `HEADLESS`, `BROWSER_CHANNEL`, `MAX_QTY`, `OUTPUT_DIR`.
+Reads from `.env`: `WOOLWORTHS_URL`, `PROFILE_DIR`, `HEADLESS`, `BROWSER_CHANNEL`, `MAX_QTY`, `CART_MAX_QTY`, `OUTPUT_DIR`.
 
 ## Notes
 

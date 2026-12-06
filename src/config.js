@@ -49,6 +49,9 @@ export function loadConfig() {
     // mapped to a product and never added to the cart.
     ignoreFile: process.env.IGNORE_ITEMS_FILE || "./ignore-items.txt",
     maxQty: Number(process.env.MAX_QTY || 12),
+    // Guardrail: after adding items, every line in the Woolworths cart (added
+    // by this run or not) is lowered to at most this quantity.
+    cartMaxQty: Number(process.env.CART_MAX_QTY || 4),
     limit: process.env.LIMIT ? Number(process.env.LIMIT) : null,
     outputDir,
     // Hand-off files shared between skills.

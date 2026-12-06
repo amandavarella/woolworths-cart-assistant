@@ -114,6 +114,7 @@ npm run clove     # get-clove-items        → output/clove-items.json
 npm run anylist   # get-anylist-items      → output/anylist-items.json
 npm run map       # map-preferred-items    → output/shopping-plan.json
 npm run cart      # add-to-woolworths-cart → output/results.json
+npm run cap-cart  # only the guardrail: lower every cart line to CART_MAX_QTY
 ```
 
 You can also invoke any skill's script directly, e.g.:
@@ -213,6 +214,7 @@ Woolworths Fresh Herb Coriander Bunch each
 | `PREFERRED_ITEMS_FILE` | `./preferred-items.txt` | Your preferred products (git-ignored; copy from `preferred-items.example.txt`) |
 | `IGNORE_ITEMS_FILE` | `./ignore-items.txt` | Items to drop before mapping (never bought) |
 | `MAX_QTY` | `12` | Safety cap on quantity per product |
+| `CART_MAX_QTY` | `4` | Guardrail run after adding: every line in the cart, whatever added it, is lowered to at most this quantity |
 | `OUTPUT_DIR` | `./output` | Where skills write hand-off files and reports |
 | `LIMIT` | _(unset)_ | Process only the first N items per source (testing) |
 

@@ -51,6 +51,28 @@ export async function run(cfg = loadConfig()) {
   const ignored = [];
   const seen = new Set(); // de-dupe identical search targets across sources
 
+  // Must-buy items go in first so they win over a duplicate from AnyList or
+  // Clove. If a list item was matched to the wrong product, fixing it by hand
+  // in the plan then cannot remove the must-buy product with it.
+  if (mustBuy.length) {
+    console.log(`\nAdding ${mustBuy.length} must-buy item(s) from ${cfg.mustBuyFile}...`);
+    for (const item of mustBuy) {
+      const { entry, missing } = mustBuyPlanEntry(item, preferred);
+      for (const n of missing) {
+        console.log(`  ! "${n}" is not in ${cfg.preferredFile}; using that name anyway`);
+      }
+      const names = [entry.exactName, ...(entry.alternatives || [])];
+      if (names.some((n) => seen.has(`preferred|${n.toLowerCase()}`))) {
+        console.log(`  • "${entry.exactName}" → listed twice in must-buy, skipping duplicate`);
+        continue;
+      }
+      for (const n of names) seen.add(`preferred|${n.toLowerCase()}`);
+      const fallback = entry.alternatives ? `, else ${entry.alternatives.join(", else ")}` : "";
+      console.log(`  • must-buy: ${entry.exactName}${fallback} ×${entry.quantity}${entry.strict ? " (exact match only)" : ""}`);
+      plan.push(entry);
+    }
+  }
+
   for (const { source, file } of sources) {
     const { items } = JSON.parse(fs.readFileSync(file, "utf8"));
     console.log(`\nMapping ${items.length} item(s) from ${source}...`);
@@ -87,7 +109,12 @@ export async function run(cfg = loadConfig()) {
       // De-dupe so the same product from two lists isn't added twice.
       const dedupeKey = `${entry.mode}|${(entry.exactName || entry.term).toLowerCase()}`;
       if (seen.has(dedupeKey)) {
-        console.log(`  • "${it.name}" → already planned (${entry.term}), skipping duplicate`);
+        const already = plan.find(
+          (p) => `${p.mode}|${(p.exactName || p.term).toLowerCase()}` === dedupeKey ||
+            (p.alternatives || []).some((n) => `preferred|${n.toLowerCase()}` === dedupeKey)
+        );
+        const by = already && already.source === "must-buy" ? "a must-buy item" : "already planned";
+        console.log(`  • "${it.name}" → ${by} (${entry.term}), skipping duplicate`);
         continue;
       }
       seen.add(dedupeKey);
@@ -97,24 +124,6 @@ export async function run(cfg = loadConfig()) {
           ? `  • "${it.name}" → preferred: ${match.product}${match.strict ? " (strict — exact match only)" : ""}`
           : `  • "${it.name}" → no preferred match, will search generically`
       );
-      plan.push(entry);
-    }
-  }
-
-  if (mustBuy.length) {
-    console.log(`\nAdding ${mustBuy.length} must-buy item(s) from ${cfg.mustBuyFile}...`);
-    for (const item of mustBuy) {
-      const { entry, inPreferred } = mustBuyPlanEntry(item, preferred);
-      if (!inPreferred) {
-        console.log(`  ! "${item.name}" is not in ${cfg.preferredFile}; adding it by that name anyway`);
-      }
-      const dedupeKey = `${entry.mode}|${entry.exactName.toLowerCase()}`;
-      if (seen.has(dedupeKey)) {
-        console.log(`  • "${entry.exactName}" → already planned from another source, skipping duplicate`);
-        continue;
-      }
-      seen.add(dedupeKey);
-      console.log(`  • must-buy: ${entry.exactName} ×${entry.quantity}${entry.strict ? " (strict, exact match only)" : ""}`);
       plan.push(entry);
     }
   }

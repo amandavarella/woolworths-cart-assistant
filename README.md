@@ -180,11 +180,14 @@ exactly as in `preferred-items.txt`, with an optional quantity after `|`:
 ```
 Kiwi Fruit Green 8 pack
 Devondale Shredded Mozzarella Cheese 600g | 2
+Organic Strawberry Punnet 250g || Strawberries Punnet 250g | 2
 ```
 
-`map-preferred-items` adds each one to the plan as an exact preferred product
-(source `must-buy`), keeps the `strict` flag from its preferred line, and skips
-any that AnyList or Clove already put in the plan. The file is optional.
+`map-preferred-items` adds each one to the plan first, as an exact preferred
+product (source `must-buy`), and keeps the `strict` flag from its preferred
+line. Products after `||` are fallbacks: the cart step tries them in order and
+adds the first one Woolworths has. An AnyList or Clove item that resolves to a
+must-buy product is skipped, so the must-buy entry wins. The file is optional.
 
 To seed or refresh the preferred list from everything you've bought before, run the
 [`sync-preferred-from-pastshops`](./skills/sync-preferred-from-pastshops/SKILL.md)

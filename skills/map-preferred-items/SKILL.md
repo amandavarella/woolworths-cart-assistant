@@ -18,8 +18,9 @@ Read every available item-source hand-off file (`clove-items.json` and/or `anyli
    - **`preferred`** mode — a confident match was found; the exact preferred product name becomes the search term. If the line was marked `strict`, the plan entry carries `strict: true`.
    - **`fallback`** mode — no match; the raw ingredient name is used for a generic Woolworths search later (food plus everyday consumables like personal care and cleaning; only non-grocery hard goods are filtered out).
    A product whose own name contains the head noun scores above one gated in by an alias alone, so an ingredient asking for a *pesto* prefers an actual pesto over a broad "tomato" alias sitting on a fresh-tomato line. Candidates in a conflicting **preparation state** are rejected before scoring, so an ingredient asking for *raw* prawns is never mapped to a *cooked* product (see below).
-5. Merges both sources and **de-duplicates** by resolved search target, so the same product appearing on both lists is only added once. Each plan entry records which `source` it came from.
-6. Adds your **must-buy items** from `must-buy-items.txt` (see below) as `preferred` entries with `source: "must-buy"`, skipping any product already in the plan.
+5. Adds your **must-buy items** from `must-buy-items.txt` (see below) first, as `preferred` entries with `source: "must-buy"`.
+6. Merges both sources and **de-duplicates** by resolved search target, so the same product appearing on both lists is only added once. Each plan entry records which `source` it came from.
+   A list item that resolves to a must-buy product is skipped, so the must-buy entry wins.
 7. Writes the plan.
 
 ## Must-buy items
@@ -29,11 +30,13 @@ Read every available item-source hand-off file (`clove-items.json` and/or `anyli
 ```
 Kiwi Fruit Green 8 pack
 Devondale Shredded Mozzarella Cheese 600g | 2
+Organic Strawberry Punnet 250g || Strawberries Punnet 250g | 2
 ```
 
 - Write the name exactly as it appears in `preferred-items.txt`. The entry takes that line's spelling and `strict` flag. A name not found there is still added, with a warning in the log.
-- The optional `| <quantity>` is a whole number (default 1). It is stored as `quantity` on the plan entry, and a quantity above 1 is also written into `ingredient` as `"<n> packets <product>"`, which is how `add-to-woolworths-cart` reads the amount.
-- A product already in the plan from Clove or AnyList (same exact preferred name) is not added again, and the source entry's quantity stands.
+- Fallback products go after `||`. They are stored as `alternatives`, and `add-to-woolworths-cart` tries each product in order, matching the exact name, and adds the first one it finds. An entry with fallbacks is always `strict`, so a loose substitute never replaces the first choice.
+- The optional `| <quantity>` is a whole number (default 1). It is stored as `quantity` on the plan entry, and `add-to-woolworths-cart` uses it as the amount (still capped by `MAX_QTY` and the `CART_MAX_QTY` guardrail).
+- Must-buy items go into the plan before Clove and AnyList. A list item that resolves to the same product is skipped as a duplicate, so the must-buy entry and its quantity win. Fixing a wrong match in the plan by hand therefore cannot remove a must-buy product.
 - The file is optional. With must-buy items present, the skill runs even when no Clove or AnyList hand-off file exists.
 
 This step is **deterministic and offline** — safe to re-run and inspect without touching any website.

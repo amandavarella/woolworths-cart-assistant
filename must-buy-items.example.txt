@@ -6,8 +6,10 @@
 # products. must-buy-items.txt is git-ignored.
 #
 # One product per line, written exactly as it appears in preferred-items.txt.
-# Add "| <quantity>" for more than one (defaults to 1). A product already in
-# the plan from AnyList or Clove is not added a second time.
+# Add "| <quantity>" for more than one (defaults to 1). Fallback products go
+# after "||" and are tried in order when the first is not available. A product
+# also on AnyList or Clove is added once, as the must-buy entry.
 
 a2 Milk Full Cream Milk 3L
 Cobram Estate Classic Extra Virgin Olive Oil | 2
+Organic Strawberry Punnet 250g || Strawberries Punnet 250g | 2

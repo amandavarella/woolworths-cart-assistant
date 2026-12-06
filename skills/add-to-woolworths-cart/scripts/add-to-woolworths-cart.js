@@ -58,13 +58,22 @@ export async function run(cfg = loadConfig()) {
       for (let i = 0; i < plan.length; i++) {
         const p = plan[i];
         process.stdout.write(`\n[${i + 1}/${plan.length}] ${p.name} (${p.mode}) `);
-        const res = await addToCart(page, {
-          base: cfg.wwUrl,
-          term: p.term,
-          ingredientName: p.name,
-          exactName: p.exactName,
-          strict: p.strict,
-        });
+        // A must-buy entry can list fallback products, tried in order, each
+        // matched exactly. The first one found is added.
+        const choices = [p.exactName, ...(p.alternatives || [])];
+        let res;
+        for (let c = 0; c < choices.length; c++) {
+          const exactName = choices[c];
+          if (c > 0) process.stdout.write(`→ not found, trying ${exactName} `);
+          res = await addToCart(page, {
+            base: cfg.wwUrl,
+            term: c === 0 ? p.term : exactName,
+            ingredientName: c === 0 ? p.name : exactName,
+            exactName,
+            strict: p.strict,
+          });
+          if (res.status === "ADDED") break;
+        }
 
         if (res.status !== "ADDED") {
           console.log(`→ ${res.status}`);
@@ -72,7 +81,9 @@ export async function run(cfg = loadConfig()) {
           continue;
         }
 
-        const est = estimateQuantity(p.ingredient, p.name, res.product, cfg.maxQty);
+        const est = p.quantity
+          ? { qty: Math.min(p.quantity, cfg.maxQty), reason: "must-buy quantity" }
+          : estimateQuantity(p.ingredient, p.name, res.product, cfg.maxQty);
         let qtyReached = 1;
         if (est.qty > 1) {
           qtyReached = await setQuantity(page, res.product, est.qty, cfg.maxQty);

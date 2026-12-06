@@ -6,18 +6,31 @@ import fs from "node:fs";
  *
  * File format (one entry per line, `#` comments and blank lines ignored):
  *
- *   <exact preferred product name> [| <quantity>]
+ *   <exact product name> [|| <fallback product name> ...] [| <quantity>]
  *
  * The name should be written exactly as it appears in preferred-items.txt.
+ * Fallbacks separated by `||` are tried in order when the first product is not
+ * available, for example:
+ *
+ *   Organic Strawberry Punnet 250g || Strawberries Punnet 250g | 2
+ *
  * The quantity is a positive whole number and defaults to 1.
  */
 
-/** Parse one must-buy line into { name, quantity }, or null if it is empty. */
+/**
+ * Parse one must-buy line into { name, alternatives, quantity }, or null if it
+ * is empty. `name` is the first choice; `alternatives` are the fallbacks.
+ */
 export function parseMustBuyLine(line) {
   const t = line.trim();
   if (!t || t.startsWith("#")) return null;
-  const [rawName, rawQty] = t.split("|").map((s) => s.trim());
-  if (!rawName) return null;
+  // The quantity is the part after the last single "|" (not part of "||").
+  const qtyMatch = t.match(/(?<!\|)\|(?!\|)([^|]*)$/);
+  const namesPart = qtyMatch ? t.slice(0, qtyMatch.index) : t;
+  const rawQty = qtyMatch ? qtyMatch[1].trim() : "";
+  const names = namesPart.split("||").map((s) => s.trim()).filter(Boolean);
+  if (!names.length) return null;
+  const [rawName, ...alternatives] = names;
   let quantity = 1;
   if (rawQty) {
     const n = Number(rawQty);
@@ -26,7 +39,7 @@ export function parseMustBuyLine(line) {
     }
     quantity = n;
   }
-  return { name: rawName, quantity };
+  return { name: rawName, alternatives, quantity };
 }
 
 /**
@@ -56,25 +69,30 @@ export function loadMustBuy(filePath) {
  * preferred line's exact spelling and its `strict` flag when the name is found
  * there; `inPreferred` reports whether it was.
  *
- * The cart skill estimates quantity from the `ingredient` text, so a quantity
- * above 1 is written as "<n> packets <product>", which it reads as n packs.
- * The explicit `quantity` field carries the same number for anything that
- * reads it directly.
+ * `quantity` is used as-is by the cart skill (still capped by MAX_QTY and the
+ * CART_MAX_QTY guardrail). With fallbacks, `alternatives` lists the products to
+ * try in order when `exactName` is not available.
  */
 export function mustBuyPlanEntry(item, preferredList = []) {
-  const match = preferredList.find((p) => p.name.toLowerCase() === item.name.toLowerCase());
+  const find = (n) => preferredList.find((p) => p.name.toLowerCase() === n.toLowerCase());
+  const match = find(item.name);
   const product = match ? match.name : item.name;
+  const alternatives = (item.alternatives || []).map((n) => (find(n) ? find(n).name : n));
   return {
     entry: {
       source: "must-buy",
-      ingredient: item.quantity > 1 ? `${item.quantity} packets ${product}` : product,
+      ingredient: product,
       name: product,
       mode: "preferred",
       term: product,
       exactName: product,
-      strict: match ? !!match.strict : false,
+      // With fallbacks, each product is matched exactly so a fallback is used
+      // instead of a loose substitute for the first choice.
+      strict: alternatives.length ? true : match ? !!match.strict : false,
+      ...(alternatives.length ? { alternatives } : {}),
       quantity: item.quantity,
     },
     inPreferred: !!match,
+    missing: [item.name, ...(item.alternatives || [])].filter((n) => !find(n)),
   };
 }

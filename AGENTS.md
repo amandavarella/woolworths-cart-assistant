@@ -52,7 +52,7 @@ Skills are modular instruction packages in the `skills/` directory. Each skill h
 |-------|---------|---------|----------|
 | `get-clove-items` | Read your Clove ingredients (default `CLOVE_MODE=paste` reads a pasted list; `CLOVE_MODE=web` uses the legacy scraper) | paste: no / web: yes | reads `clove-list.txt` (paste) or Clove page (web), writes `output/clove-items.json` |
 | `get-anylist-items` | Read unchecked items from AnyList (via API) | no (API) | writes `output/anylist-items.json` |
-| `map-preferred-items` | Map ingredients → preferred Woolworths products (merges Clove + AnyList) | no (pure logic) | reads `clove-items.json` + `anylist-items.json`, writes `output/shopping-plan.json` |
+| `map-preferred-items` | Map ingredients → preferred Woolworths products (merges Clove + AnyList, adds must-buy items) | no (pure logic) | reads `clove-items.json` + `anylist-items.json` + `must-buy-items.txt`, writes `output/shopping-plan.json` |
 | `add-to-woolworths-cart` | Add the plan to the Woolworths cart | yes | reads `shopping-plan.json`, writes `output/results.json` |
 | `run-grocery-pipeline` | **Orchestrator** — runs all of the above in order | — | end-to-end |
 | `sync-preferred-from-pastshops` | Read Woolworths past-shops list → add new products to preferred items | yes | reads past shops page, writes `preferred-items.txt` (+ `output/past-shop-items.json`) |
@@ -75,6 +75,7 @@ Common logic lives in `src/` and is imported by the skill scripts:
 - `src/clove.js` — Clove extraction (pasted-list parser + legacy web scraper).
 - `src/anylist.js` — AnyList API client (logs in with email/password, reads a list's items).
 - `src/preferences.js` — preferred-items matching.
+- `src/must-buy.js`: must-buy list loading and plan entries.
 - `src/quantity.js` — quantity estimation from Clove amounts.
 - `src/woolworths.js` — Woolworths search, add-to-cart, quantity, trolley read.
 
@@ -102,9 +103,10 @@ The browser skills detect whether you are logged in and, if not, open a visible 
 |---------------|---------------|
 | Credentials / tokens / personal settings | `.env` (git-ignored) — add new keys to `.env.example` |
 | Your preferred products | `preferred-items.txt` (git-ignored; copy from `preferred-items.example.txt`) |
+| Products to buy every time | `must-buy-items.txt` (git-ignored; copy from `must-buy-items.example.txt`) |
 | Anything secret or session-related | `PROFILE_DIR` (git-ignored) |
 
-**Never commit**: `.env`, the browser profile, `preferred-items.txt`, or anything under `output/`.
+**Never commit**: `.env`, the browser profile, `preferred-items.txt`, `must-buy-items.txt`, or anything under `output/`.
 
 ## Conventions
 

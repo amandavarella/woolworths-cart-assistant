@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadConfig, ensureOutputDir } from "../../../src/config.js";
 import { loadPreferred, matchPreferred, isStrongMatch, loadIgnore, ignoreReason } from "../../../src/preferences.js";
+import { loadMustBuy, mustBuyPlanEntry } from "../../../src/must-buy.js";
 
 /**
  * Skill: map-preferred-items
@@ -10,8 +11,8 @@ import { loadPreferred, matchPreferred, isStrongMatch, loadIgnore, ignoreReason 
  * Pure local logic — no browser. Reads every available item-source hand-off
  * file (Clove and/or AnyList), maps each ingredient to your preferred
  * Woolworths product (or marks it for a generic fallback search), merges and
- * de-duplicates the sources, and writes a single shopping plan for the cart
- * skill to execute.
+ * de-duplicates the sources, adds the must-buy items, and writes a single
+ * shopping plan for the cart skill to execute.
  */
 export async function run(cfg = loadConfig()) {
   ensureOutputDir(cfg);
@@ -23,10 +24,14 @@ export async function run(cfg = loadConfig()) {
     { source: "anylist", file: cfg.anylistItemsFile },
   ].filter((s) => fs.existsSync(s.file));
 
-  if (!sources.length) {
+  // Products added to every plan regardless of the sources above.
+  const mustBuy = loadMustBuy(cfg.mustBuyFile);
+
+  if (!sources.length && !mustBuy.length) {
     throw new Error(
       `No item sources found. Run get-clove-items and/or get-anylist-items first ` +
-        `(expected ${cfg.cloveItemsFile} or ${cfg.anylistItemsFile}).`
+        `(expected ${cfg.cloveItemsFile} or ${cfg.anylistItemsFile}), ` +
+        `or list must-buy items in ${cfg.mustBuyFile}.`
     );
   }
 
@@ -45,6 +50,28 @@ export async function run(cfg = loadConfig()) {
   const plan = [];
   const ignored = [];
   const seen = new Set(); // de-dupe identical search targets across sources
+
+  // Must-buy items go in first so they win over a duplicate from AnyList or
+  // Clove. If a list item was matched to the wrong product, fixing it by hand
+  // in the plan then cannot remove the must-buy product with it.
+  if (mustBuy.length) {
+    console.log(`\nAdding ${mustBuy.length} must-buy item(s) from ${cfg.mustBuyFile}...`);
+    for (const item of mustBuy) {
+      const { entry, missing } = mustBuyPlanEntry(item, preferred);
+      for (const n of missing) {
+        console.log(`  ! "${n}" is not in ${cfg.preferredFile}; using that name anyway`);
+      }
+      const names = [entry.exactName, ...(entry.alternatives || [])];
+      if (names.some((n) => seen.has(`preferred|${n.toLowerCase()}`))) {
+        console.log(`  • "${entry.exactName}" → listed twice in must-buy, skipping duplicate`);
+        continue;
+      }
+      for (const n of names) seen.add(`preferred|${n.toLowerCase()}`);
+      const fallback = entry.alternatives ? `, else ${entry.alternatives.join(", else ")}` : "";
+      console.log(`  • must-buy: ${entry.exactName}${fallback} ×${entry.quantity}${entry.strict ? " (exact match only)" : ""}`);
+      plan.push(entry);
+    }
+  }
 
   for (const { source, file } of sources) {
     const { items } = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -82,7 +109,12 @@ export async function run(cfg = loadConfig()) {
       // De-dupe so the same product from two lists isn't added twice.
       const dedupeKey = `${entry.mode}|${(entry.exactName || entry.term).toLowerCase()}`;
       if (seen.has(dedupeKey)) {
-        console.log(`  • "${it.name}" → already planned (${entry.term}), skipping duplicate`);
+        const already = plan.find(
+          (p) => `${p.mode}|${(p.exactName || p.term).toLowerCase()}` === dedupeKey ||
+            (p.alternatives || []).some((n) => `preferred|${n.toLowerCase()}` === dedupeKey)
+        );
+        const by = already && already.source === "must-buy" ? "a must-buy item" : "already planned";
+        console.log(`  • "${it.name}" → ${by} (${entry.term}), skipping duplicate`);
         continue;
       }
       seen.add(dedupeKey);
@@ -96,9 +128,10 @@ export async function run(cfg = loadConfig()) {
     }
   }
 
+  const sourceNames = [...sources.map((s) => s.source), ...(mustBuy.length ? ["must-buy"] : [])];
   const payload = {
     mappedAt: new Date().toISOString(),
-    sources: sources.map((s) => s.source),
+    sources: sourceNames,
     count: plan.length,
     ignoredCount: ignored.length,
     ignored,
@@ -106,9 +139,7 @@ export async function run(cfg = loadConfig()) {
   };
   fs.writeFileSync(cfg.shoppingPlanFile, JSON.stringify(payload, null, 2));
   console.log(
-    `\nWrote shopping plan (${plan.length} item(s) from ${sources
-      .map((s) => s.source)
-      .join(" + ")}) to ${cfg.shoppingPlanFile}`
+    `\nWrote shopping plan (${plan.length} item(s) from ${sourceNames.join(" + ")}) to ${cfg.shoppingPlanFile}`
   );
   if (ignored.length) {
     console.log(`Ignored ${ignored.length} item(s): ${ignored.map((i) => i.name).join(", ")}`);

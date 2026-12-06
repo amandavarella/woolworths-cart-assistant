@@ -17,7 +17,7 @@ Each skill lives in `skills/<name>/` with a `SKILL.md` (instructions) and a `scr
 |-------|--------------|-------|--------|
 | [`get-clove-items`](./skills/get-clove-items/SKILL.md) | Reads your Clove ingredients (pasted list by default; `CLOVE_MODE=web` for the legacy scraper) | `clove-list.txt` (or Clove page) | `output/clove-items.json` |
 | [`get-anylist-items`](./skills/get-anylist-items/SKILL.md) | Reads unchecked items from AnyList (via API, no browser) | AnyList API | `output/anylist-items.json` |
-| [`map-preferred-items`](./skills/map-preferred-items/SKILL.md) | Maps ingredients → preferred Woolworths products (merges Clove + AnyList) | `clove-items.json` + `anylist-items.json` + `preferred-items.txt` | `output/shopping-plan.json` |
+| [`map-preferred-items`](./skills/map-preferred-items/SKILL.md) | Maps ingredients → preferred Woolworths products (merges Clove + AnyList) | `clove-items.json` + `anylist-items.json` + `preferred-items.txt` + `must-buy-items.txt` | `output/shopping-plan.json` |
 | [`add-to-woolworths-cart`](./skills/add-to-woolworths-cart/SKILL.md) | Adds the plan to your Woolworths cart | `shopping-plan.json` | `output/results.json` |
 | [`run-grocery-pipeline`](./skills/run-grocery-pipeline/SKILL.md) | **Orchestrator** — runs all of the above in order | — | end-to-end |
 | [`sync-preferred-from-pastshops`](./skills/sync-preferred-from-pastshops/SKILL.md) | Reads your Woolworths past-shops list and adds new products to your preferred items | past shops page | `preferred-items.txt` (+ `output/past-shop-items.json`) |
@@ -170,6 +170,25 @@ category: pharmacy
 category: chemist
 ```
 
+### Must-buy items
+
+Products you want in every order, whether or not they are on your AnyList or
+Clove list, go in `must-buy-items.txt` (copy `must-buy-items.example.txt` to
+start; the real file is git-ignored). Write one product per line, spelled
+exactly as in `preferred-items.txt`, with an optional quantity after `|`:
+
+```
+Kiwi Fruit Green 8 pack
+Devondale Shredded Mozzarella Cheese 600g | 2
+Organic Strawberry Punnet 250g || Strawberries Punnet 250g | 2
+```
+
+`map-preferred-items` adds each one to the plan first, as an exact preferred
+product (source `must-buy`), and keeps the `strict` flag from its preferred
+line. Products after `||` are fallbacks: the cart step tries them in order and
+adds the first one Woolworths has. An AnyList or Clove item that resolves to a
+must-buy product is skipped, so the must-buy entry wins. The file is optional.
+
 To seed or refresh the preferred list from everything you've bought before, run the
 [`sync-preferred-from-pastshops`](./skills/sync-preferred-from-pastshops/SKILL.md)
 skill — it reads your Woolworths past-shops list (all pages) and appends any
@@ -213,6 +232,7 @@ Woolworths Fresh Herb Coriander Bunch each
 | `ORDER_ID` / `ORDER_URL` | _(unset)_ | A specific order for `sync-preferred-from-order` (else latest) |
 | `PREFERRED_ITEMS_FILE` | `./preferred-items.txt` | Your preferred products (git-ignored; copy from `preferred-items.example.txt`) |
 | `IGNORE_ITEMS_FILE` | `./ignore-items.txt` | Items to drop before mapping (never bought) |
+| `MUST_BUY_ITEMS_FILE` | `./must-buy-items.txt` | Products added to every plan (git-ignored; copy from `must-buy-items.example.txt`) |
 | `MAX_QTY` | `12` | Safety cap on quantity per product |
 | `CART_MAX_QTY` | `4` | Guardrail run after adding: every line in the cart, whatever added it, is lowered to at most this quantity |
 | `OUTPUT_DIR` | `./output` | Where skills write hand-off files and reports |
@@ -226,8 +246,10 @@ CLAUDE.md -> AGENTS.md
 preferred-items.example.txt  # example preferred products (copy to preferred-items.txt)
 preferred-items.txt          # git-ignored; your preferred Woolworths products
 ignore-items.txt             # items to drop before mapping (never bought)
+must-buy-items.example.txt   # example must-buy products (copy to must-buy-items.txt)
+must-buy-items.txt           # git-ignored; products added to every plan
 src/                       # shared logic imported by the skill scripts
-  config.js  browser.js  clove.js  anylist.js  preferences.js  quantity.js  woolworths.js
+  config.js  browser.js  clove.js  anylist.js  preferences.js  must-buy.js  quantity.js  woolworths.js
 skills/
   get-clove-items/         SKILL.md + scripts/
   get-anylist-items/       SKILL.md + scripts/

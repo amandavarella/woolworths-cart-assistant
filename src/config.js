@@ -48,6 +48,9 @@ export function loadConfig() {
     // Items to drop from any source (Clove/AnyList) before mapping — never
     // mapped to a product and never added to the cart.
     ignoreFile: process.env.IGNORE_ITEMS_FILE || "./ignore-items.txt",
+    // Products added to every shopping plan, whether or not a source lists
+    // them. Optional: a missing file means no must-buy items.
+    mustBuyFile: process.env.MUST_BUY_ITEMS_FILE || "./must-buy-items.txt",
     maxQty: Number(process.env.MAX_QTY || 12),
     // Guardrail: after adding items, every line in the Woolworths cart (added
     // by this run or not) is lowered to at most this quantity.

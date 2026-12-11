@@ -36,6 +36,9 @@ export function loadConfig() {
     // Name of the AnyList list to read. Defaults to "Groceries"; override via
     // ANYLIST_LIST_NAME.
     anylistListName: process.env.ANYLIST_LIST_NAME || "Groceries",
+    // Default input for the add-to-anylist skill: a pasted grocery list to
+    // add to the AnyList list. Git-ignored.
+    anylistAddFile: process.env.ANYLIST_ADD_FILE || "./anylist-add.txt",
     wwUrl: process.env.WOOLWORTHS_URL || "https://www.woolworths.com.au",
     // A specific Woolworths order to sync preferred items from. Accepts either
     // a bare order id (ORDER_ID) or a full order URL (ORDER_URL). When neither
@@ -62,6 +65,7 @@ export function loadConfig() {
     anylistItemsFile: path.join(outputDir, "anylist-items.json"),
     shoppingPlanFile: path.join(outputDir, "shopping-plan.json"),
     resultsFile: path.join(outputDir, "results.json"),
+    anylistAddResultsFile: path.join(outputDir, "anylist-add-results.json"),
   };
 }
 

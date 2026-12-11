@@ -52,6 +52,7 @@ Skills are modular instruction packages in the `skills/` directory. Each skill h
 |-------|---------|---------|----------|
 | `get-clove-items` | Read your Clove ingredients (default `CLOVE_MODE=paste` reads a pasted list; `CLOVE_MODE=web` uses the legacy scraper) | paste: no / web: yes | reads `clove-list.txt` (paste) or Clove page (web), writes `output/clove-items.json` |
 | `get-anylist-items` | Read unchecked items from AnyList (via API) | no (API) | writes `output/anylist-items.json` |
+| `add-to-anylist` | Add a pasted grocery list (and optionally the must-buy products) to AnyList, skipping items already there (`--dry-run` to preview) | no (API) | reads `anylist-add.txt` (or a file / stdin), writes `output/anylist-add-results.json` |
 | `map-preferred-items` | Map ingredients → preferred Woolworths products (merges Clove + AnyList, adds must-buy items) | no (pure logic) | reads `clove-items.json` + `anylist-items.json` + `must-buy-items.txt`, writes `output/shopping-plan.json` |
 | `add-to-woolworths-cart` | Add the plan to the Woolworths cart | yes | reads `shopping-plan.json`, writes `output/results.json` |
 | `run-grocery-pipeline` | **Orchestrator** — runs all of the above in order | — | end-to-end |
@@ -73,7 +74,7 @@ Common logic lives in `src/` and is imported by the skill scripts:
 - `src/config.js` — loads `.env` config and the `output/` hand-off file paths.
 - `src/browser.js` — persistent browser launch + interactive login helper.
 - `src/clove.js` — Clove extraction (pasted-list parser + legacy web scraper).
-- `src/anylist.js` — AnyList API client (logs in with email/password, reads a list's items).
+- `src/anylist.js`: AnyList API client (logs in with email/password, reads a list's items, and adds items for `add-to-anylist`).
 - `src/preferences.js` — preferred-items matching.
 - `src/must-buy.js`: must-buy list loading and plan entries.
 - `src/quantity.js` — quantity estimation from Clove amounts.

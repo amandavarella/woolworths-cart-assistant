@@ -7,6 +7,7 @@
     "shop": "node skills/run-grocery-pipeline/scripts/run-grocery-pipeline.js",
     "clove": "node skills/get-clove-items/scripts/get-clove-items.js",
     "anylist": "node skills/get-anylist-items/scripts/get-anylist-items.js",
+    "add-anylist": "node skills/add-to-anylist/scripts/add-to-anylist.js",
     "map": "node skills/map-preferred-items/scripts/map-preferred-items.js",
     "cart": "node skills/add-to-woolworths-cart/scripts/add-to-woolworths-cart.js",
     "cap-cart": "node skills/add-to-woolworths-cart/scripts/cap-cart-quantities.js",

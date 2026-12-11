@@ -42,6 +42,8 @@ const US_TO_AU_TERMS = [
   ["cheiro verde", "parsley"],
   ["green scent", "parsley"],
   ["neck pumpkin", "butternut pumpkin"],
+  ["azeite de oliva", "olive oil"],
+  ["azeite", "olive oil"],
   // US English → Australian English
   ["butternut squash", "butternut pumpkin"],
   ["butternut squashes", "butternut pumpkins"],

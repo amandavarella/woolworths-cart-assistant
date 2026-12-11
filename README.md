@@ -17,6 +17,7 @@ Each skill lives in `skills/<name>/` with a `SKILL.md` (instructions) and a `scr
 |-------|--------------|-------|--------|
 | [`get-clove-items`](./skills/get-clove-items/SKILL.md) | Reads your Clove ingredients (pasted list by default; `CLOVE_MODE=web` for the legacy scraper) | `clove-list.txt` (or Clove page) | `output/clove-items.json` |
 | [`get-anylist-items`](./skills/get-anylist-items/SKILL.md) | Reads unchecked items from AnyList (via API, no browser) | AnyList API | `output/anylist-items.json` |
+| [`add-to-anylist`](./skills/add-to-anylist/SKILL.md) | Adds a pasted grocery list (Portuguese or US names become Australian English) and optionally your must-buy products to AnyList, skipping items already there | `anylist-add.txt` (or a file / stdin) + AnyList API | AnyList list + `output/anylist-add-results.json` |
 | [`map-preferred-items`](./skills/map-preferred-items/SKILL.md) | Maps ingredients → preferred Woolworths products (merges Clove + AnyList) | `clove-items.json` + `anylist-items.json` + `preferred-items.txt` + `must-buy-items.txt` | `output/shopping-plan.json` |
 | [`add-to-woolworths-cart`](./skills/add-to-woolworths-cart/SKILL.md) | Adds the plan to your Woolworths cart | `shopping-plan.json` | `output/results.json` |
 | [`run-grocery-pipeline`](./skills/run-grocery-pipeline/SKILL.md) | **Orchestrator** — runs all of the above in order | — | end-to-end |
@@ -115,6 +116,18 @@ npm run anylist   # get-anylist-items      → output/anylist-items.json
 npm run map       # map-preferred-items    → output/shopping-plan.json
 npm run cart      # add-to-woolworths-cart → output/results.json
 npm run cap-cart  # only the guardrail: lower every cart line to CART_MAX_QTY
+```
+
+To put a pasted grocery list onto AnyList (the reverse direction), paste it
+into `anylist-add.txt` (copy `anylist-add.example.txt`) and run
+[`add-to-anylist`](./skills/add-to-anylist/SKILL.md). Preview first with
+`--dry-run`; add `--must-buy` to include your must-buy products, or pass a file
+path or `-` (stdin) instead of the default file:
+
+```bash
+npm run add-anylist -- --dry-run
+npm run add-anylist -- --must-buy
+pbpaste | npm run add-anylist -- - --dry-run
 ```
 
 You can also invoke any skill's script directly, e.g.:
@@ -227,6 +240,7 @@ Woolworths Fresh Herb Coriander Bunch each
 | `ANYLIST_EMAIL` | _(unset)_ | AnyList account email (enables the AnyList source) |
 | `ANYLIST_PASSWORD` | _(unset)_ | AnyList account password |
 | `ANYLIST_LIST_NAME` | `Groceries` | Name of the AnyList list to read |
+| `ANYLIST_ADD_FILE` | `./anylist-add.txt` | Default input for `add-to-anylist` (git-ignored; copy from `anylist-add.example.txt`) |
 | `ANYLIST_CREDENTIALS_FILE` | `./.anylist_credentials` | Encrypted AnyList token cache (git-ignored) |
 | `WOOLWORTHS_URL` | `https://www.woolworths.com.au` | Woolworths base URL |
 | `ORDER_ID` / `ORDER_URL` | _(unset)_ | A specific order for `sync-preferred-from-order` (else latest) |
@@ -248,11 +262,14 @@ preferred-items.txt          # git-ignored; your preferred Woolworths products
 ignore-items.txt             # items to drop before mapping (never bought)
 must-buy-items.example.txt   # example must-buy products (copy to must-buy-items.txt)
 must-buy-items.txt           # git-ignored; products added to every plan
+anylist-add.example.txt      # example input for add-to-anylist (copy to anylist-add.txt)
+anylist-add.txt              # git-ignored; the list add-to-anylist adds to AnyList
 src/                       # shared logic imported by the skill scripts
   config.js  browser.js  clove.js  anylist.js  preferences.js  must-buy.js  quantity.js  woolworths.js
 skills/
   get-clove-items/         SKILL.md + scripts/
   get-anylist-items/       SKILL.md + scripts/
+  add-to-anylist/          SKILL.md + scripts/
   map-preferred-items/     SKILL.md + scripts/
   add-to-woolworths-cart/  SKILL.md + scripts/
   run-grocery-pipeline/    SKILL.md + scripts/   (orchestrator)

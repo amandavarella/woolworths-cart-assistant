@@ -1,0 +1,17 @@
+# Paste a grocery list here to add it to your AnyList list with the
+# add-to-anylist skill. Copy this file to anylist-add.txt (git-ignored).
+#
+# One item per line. Clove section headers ("Fruit and Vegetables",
+# "Herbs and Spices", "Others", ...), blank lines, and lines starting with
+# "#" are ignored. A leading "- " is fine. The amount at the start of a line
+# becomes the AnyList quantity; Portuguese and US names become Australian
+# English (e.g. "abóbora de pescoço" becomes "butternut pumpkin").
+
+Fruit and Vegetables
+- 1 bunch kale
+- 80 g baby spinach
+- 1 ½ lemon
+- 800 gramas abóbora de pescoço
+Others
+- ⅓ cup parmesan
+- 4 skinless salmon fillets

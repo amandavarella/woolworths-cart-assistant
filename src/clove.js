@@ -49,22 +49,20 @@ const TIN_OR_CAN_UNITS = new Set(["can", "cans", "tin", "tins"]);
 const NUMBER_TOKEN_RE = /^(?:\d+(?:[.,]\d+)?|\d*[½⅓⅔¼¾⅕⅛]|\d+[⁄/]\d+)$/;
 
 /**
- * Strip a leading amount from a pasted line to get the bare ingredient name.
+ * Split a pasted line into its leading amount and the ingredient name.
  *
- * e.g. "1 lb baby potatoes" → "baby potatoes", "6 roma tomatoes" →
- * "roma tomatoes", "1 × 14 ounce can coconut milk" → "coconut milk".
- * Unit words are only stripped once a number has been seen, so a line like
- * "cloves" (no amount) is left untouched.
- *
- * When the amount uses a tin/can container ("2 tins tomatoes"), the container
- * is kept as the Australian adjective "tinned" on the name ("tinned tomatoes")
- * so preferred matching can distinguish canned from fresh.
+ * e.g. "1 lb baby potatoes" → { amount: "1 lb", name: "baby potatoes" },
+ * "⅓ cup parmesan" → { amount: "⅓ cup", name: "parmesan" }. Unit words are
+ * only treated as part of the amount once a number has been seen, so a line
+ * like "cloves" (no amount) is left untouched. `tinOrCan` is true when the
+ * amount used a tin/can container ("2 tins tomatoes").
  */
-export function ingredientNameFromLine(line) {
-  const tokens = (line || "").trim().split(/\s+/).filter(Boolean);
+export function splitAmountFromLine(line) {
+  const trimmed = (line || "").trim();
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
   let i = 0;
   let sawNumber = false;
-  let sawTinOrCan = false;
+  let tinOrCan = false;
   while (i < tokens.length) {
     const tk = tokens[i];
     const lower = tk.toLowerCase();
@@ -84,16 +82,32 @@ export function ingredientNameFromLine(line) {
     }
     const unit = lower.replace(/[.,]$/, "");
     if (sawNumber && PASTE_UNIT_WORDS.has(unit)) {
-      if (TIN_OR_CAN_UNITS.has(unit)) sawTinOrCan = true;
+      if (TIN_OR_CAN_UNITS.has(unit)) tinOrCan = true;
       i++;
       continue;
     }
     break;
   }
-  let name = tokens.slice(i).join(" ").trim();
-  if (!name) name = (line || "").trim();
-  if (sawTinOrCan && name && !/^tinned\b/i.test(name) && !/^canned\b/i.test(name)) {
-    name = `tinned ${name}`;
+  const name = tokens.slice(i).join(" ").trim();
+  if (!name) return { amount: "", name: trimmed, tinOrCan: false };
+  return { amount: tokens.slice(0, i).join(" "), name, tinOrCan };
+}
+
+/**
+ * Strip a leading amount from a pasted line to get the bare ingredient name.
+ *
+ * e.g. "1 lb baby potatoes" → "baby potatoes", "6 roma tomatoes" →
+ * "roma tomatoes", "1 × 14 ounce can coconut milk" → "coconut milk".
+ * See splitAmountFromLine for how the amount is recognised.
+ *
+ * When the amount uses a tin/can container ("2 tins tomatoes"), the container
+ * is kept as the Australian adjective "tinned" on the name ("tinned tomatoes")
+ * so preferred matching can distinguish canned from fresh.
+ */
+export function ingredientNameFromLine(line) {
+  const { name, tinOrCan } = splitAmountFromLine(line);
+  if (tinOrCan && name && !/^tinned\b/i.test(name) && !/^canned\b/i.test(name)) {
+    return `tinned ${name}`;
   }
   return name;
 }
